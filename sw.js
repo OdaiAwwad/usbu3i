@@ -1,0 +1,7 @@
+/* أسبوعي بدون نت: الملفات بتنحفظ على الجهاز. غيّر V مع كل نسخة جديدة عشان يتحدّث */
+const V='usbu3i-1',FILES=['./','index.html','css/app.css','css/more.css','js/firebase-config.js','js/core.js','js/feats.js','js/sheets.js','js/views.js','js/main.js','manifest.webmanifest','icons/icon-192.png'];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)));self.skipWaiting()});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))));self.clients.claim()});
+/* ملفات التطبيق: من النت أول (عشان التحديثات توصل)، وإذا ما في نت من النسخة المحفوظة */
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
+  e.respondWith(fetch(e.request).then(r=>{const c=r.clone();caches.open(V).then(x=>x.put(e.request,c));return r}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match('index.html'))))});
