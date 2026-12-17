@@ -52,52 +52,78 @@ function nextGreg(m){const t=new Date();let d=new Date(t.getFullYear(),m-1,1);if
 /* ================= state & sync ================= */
 let S={goals2:{},tpl:{},days:{},logs:{},cfg:{}};
 try{const c=JSON.parse(localStorage.getItem(LS));if(c)for(const k of KINDS)S[k]=c[k]||{}}catch(e){}
-let cols=null,syncState='wait';
+let syncState='wait';
 /* every change waits here until the server confirms it; kept on the device so a closed tab or a dropped connection loses nothing */
-const QK='usbu3i.queue';let Q={},qv=0;
-try{Q=JSON.parse(localStorage.getItem(QK))||{}}catch(e){Q={}}
-const saveQ=()=>{try{localStorage.setItem(QK,JSON.stringify(Q))}catch(e){}};
 const sheet=$('#sheet');
 function cache(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
-const SYNC={wait:'جاري الاتصال…',ok:'محفوظ ومتزامن',local:'محفوظ على هالجهاز بس. ادخل حسابك من الإعدادات ليتزامن',err:'في تعديلات لسا ما وصلت، ورح أحاول كمان مرة لحالي'};
+const SYNC={wait:'جاري الاتصال…',ok:'محفوظ ومتزامن',local:'محفوظ على هالجهاز بس. وصّله بقيت هب من الإعدادات ليتزامن',err:'في تعديلات لسا ما وصلت، ورح أحاول كمان مرة لحالي'};
 function setSync(s){syncState=s;const el=$('#sync');el.className='dot '+s;el.title=SYNC[s];el.hidden=s==='ok'||s==='wait';const m=$('#syncm');if(m)m.textContent=SYNC[s]}
-function send(key){const e=Q[key];if(!e||!cols)return;const v=e.v,d=cols[e.k].doc(e.id);
-  (e.o?d.set(JSON.parse(JSON.stringify(e.o))):d.delete()).then(()=>{if(Q[key]&&Q[key].v===v){delete Q[key];saveQ()}if(!Object.keys(Q).length&&syncState==='err')setSync('ok')},()=>{if(Q[key]&&Q[key].v===v)setSync('err')})}
-function write(k,id,o){const key=k+'/'+id;Q[key]={k,id,o:o||null,v:++qv+Date.now()};saveQ();send(key)}
-const flushQ=()=>Object.keys(Q).forEach(send);
-addEventListener('online',flushQ);setInterval(()=>{if(Object.keys(Q).length)flushQ()},20000);
+
+/* ================= المزامنة عبر قيت هب (نفس طريقة الدكتور) =================
+   البيانات بملف واحد usbu3i.json بمستودع خاص usbu3i-data على حسابك، وكل جهاز بيوصله بمفتاح قيت هب.
+   كل وثيقة إلها وقت آخر تعديل (TM): الأحدث بيغلب، والحذف بينحفظ كوقت سالب، فما بيرجع المحذوف */
+const GHK='usbu3i.gh',TMK='usbu3i.tm',DATA_REPO='usbu3i-data',DATA_FILE='usbu3i.json';
+const lsJ=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+let GH=lsJ(GHK,null),TM=lsJ(TMK,{}),lastSync=0,ghErr='';
+/* رابط التلفون بيحمل الإعداد (?c=): «إضافة للشاشة الرئيسية» بالآيفون إلها تخزين منفصل عن سفاري */
+(()=>{const c=new URLSearchParams(location.search).get('c');if(!c)return;
+  try{const g=JSON.parse(decodeURIComponent(escape(atob(c.replace(/-/g,'+').replace(/_/g,'/')))));if(g&&g.t&&g.u){GH={t:g.t,u:g.u,r:g.r||DATA_REPO};localStorage.setItem(GHK,JSON.stringify(GH))}}catch(e){}})();
+const saveTM=()=>{try{localStorage.setItem(TMK,JSON.stringify(TM))}catch(e){}};
+async function gh(path,opt={}){
+  const r=await fetch('https://api.github.com'+path,{...opt,cache:'no-store',headers:{Authorization:'Bearer '+GH.t,Accept:'application/vnd.github+json',...(opt.headers||{})}});
+  if(!r.ok&&r.status!==404){const e=new Error('GitHub '+r.status);e.status=r.status;throw e}return r}
+const b64e=s=>{const b=new TextEncoder().encode(s);let x='';for(let i=0;i<b.length;i+=0x8000)x+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(x)};
+const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g,'')),c=>c.charCodeAt(0)));
+const fileUrl=()=>`/repos/${GH.u}/${GH.r}/contents/${DATA_FILE}`;
+async function ghGet(){const r=await gh(fileUrl());if(r.status===404)return{data:null,sha:null};const j=await r.json();let c=j.content;
+  if(!c&&j.sha)c=(await (await gh(`/repos/${GH.u}/${GH.r}/git/blobs/${j.sha}`)).json()).content;   /* الملف أكبر من 1MB */
+  return{data:c?JSON.parse(b64d(c)):null,sha:j.sha}}
+const ghPut=(data,sha)=>gh(fileUrl(),{method:'PUT',body:JSON.stringify({message:'تزامن '+new Date().toISOString().slice(0,16).replace('T',' '),content:b64e(JSON.stringify(data)),...(sha?{sha}:{})})});
+/* الدمج: الأحدث يغلب لكل وثيقة. البيانات القديمة اللي ما إلها وقت بتعتبر قديمة جداً (1) */
+function merge(R){let applied=false,needPush=!R;const rk=(R&&R.k)||{};
+  for(const k of KINDS){const r=rk[k]||{},l=TM[k]||(TM[k]={});
+    for(const id of Object.keys(S[k]))if(!(id in l))l[id]=1;
+    for(const id of new Set([...Object.keys(r),...Object.keys(l)])){const rt=r[id]?r[id].t:0,lt=Math.abs(l[id]||0);
+      if(rt>lt){const o=r[id].o;if(o)S[k][id]={...o,id};else delete S[k][id];l[id]=o?rt:-rt;applied=true}
+      else if(lt>rt)needPush=true}}
+  saveTM();return{applied,needPush}}
+function payload(){const k={};for(const kind of KINDS){k[kind]={};for(const[id,t]of Object.entries(TM[kind]||{}))k[kind][id]={t:Math.abs(t),o:t>0?(S[kind][id]||null):null}}return{v:1,k}}
+let syncing=null,dirty=false,pushT=null;
+function write(k,id,o){(TM[k]||(TM[k]={}))[id]=o?Date.now():-Date.now();saveTM();if(GH){dirty=true;clearTimeout(pushT);pushT=setTimeout(sync,3000)}}
+function sync(){
+  if(!GH)return Promise.resolve();if(syncing){dirty=true;return syncing}
+  syncing=(async()=>{try{
+    for(let tries=0;tries<4;tries++){
+      const{data,sha}=await ghGet(),m=merge(data);
+      if(m.applied){MEMO={};cache();if(!busyUI())render()}
+      dirty=false;if(!m.needPush)break;
+      try{await ghPut(payload(),sha);break}catch(e){if(e.status!==409&&e.status!==422)throw e}   /* حدا كتب قبلنا: بنعيد الدمج */
+    }
+    lastSync=Date.now();ghErr='';setSync('ok');
+  }catch(e){ghErr=e.status===401?'مفتاح قيت هب غلط أو انتهى. حطّ مفتاح جديد من الإعدادات.':e.status?'قيت هب رد بخطأ '+e.status+'.':'ما في نت هلأ، ورح أزامن لحالي لما يرجع.';setSync('err')}
+  finally{syncing=null;if(dirty){clearTimeout(pushT);pushT=setTimeout(sync,3000)}}})();
+  return syncing}
+/* الوصل لأول مرة: بنتأكد من المفتاح، وبنعمل المستودع الخاص إذا مش موجود */
+async function ghConnect(t){
+  const prev=GH;GH={t:t.trim()};
+  try{const me=await (await gh('/user')).json();if(!me||!me.login)throw Object.assign(new Error(),{status:401});
+    GH={t:t.trim(),u:me.login,r:DATA_REPO};
+    const r=await gh(`/repos/${GH.u}/${GH.r}`);
+    if(r.status===404)await gh('/user/repos',{method:'POST',body:JSON.stringify({name:DATA_REPO,private:true,description:'بيانات أسبوعي (خاص)',auto_init:false})});
+    localStorage.setItem(GHK,JSON.stringify(GH));await sync();if(syncState==='err')throw Object.assign(new Error(ghErr),{status:-1});
+  }catch(e){GH=prev;throw e}}
+function ghDisconnect(){GH=null;try{localStorage.removeItem(GHK)}catch(e){}setSync('local')}
+const phoneLink=()=>location.origin+location.pathname+'?c='+btoa(unescape(encodeURIComponent(JSON.stringify(GH)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')+'#today';
 function put(k,o,quiet){MEMO={};S[k][o.id]=o;cache();if(!quiet)render();write(k,o.id,o)}
 function del(k,id,quiet){if(!S[k][id])return;MEMO={};delete S[k][id];cache();if(!quiet)render();write(k,id,null)}
 const busyUI=()=>!sheet.hidden||['TEXTAREA','INPUT'].includes(document.activeElement&&document.activeElement.tagName);
-/* المزامنة: Firebase (حساب بإيميل وكلمة سر). بدونها التطبيق بيشتغل على الجهاز بس.
-   المسار: u/<uid>/<kind>/<id> — القواعد بـfirestore.rules بتخلي كل واحد يشوف بياناته بس */
-let FB=null,ME=null,UNSUB=[];
-const fbReady=()=>!!(window.firebase&&window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey&&!/ضع|PUT/.test(window.FIREBASE_CONFIG.apiKey));
 function connect(){
-  if(!fbReady()){setSync('local');return}
-  try{if(!firebase.apps.length)firebase.initializeApp(window.FIREBASE_CONFIG);FB={auth:firebase.auth(),db:firebase.firestore()}}catch(e){setSync('local');return}
-  setSync('wait');
-  FB.auth.onAuthStateChanged(u=>{ME=u||null;UNSUB.forEach(f=>f());UNSUB=[];cols=null;
-    if(!u){setSync('local');if(!busyUI())render();return}
-    attach(u.uid).catch(()=>setSync('err'))});
+  if(!GH){setSync('local');return}
+  setSync('wait');sync();
+  addEventListener('online',()=>sync());
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+  setInterval(()=>{if(!document.hidden)sync()},60000);
 }
-async function attach(uid){
-  const c={};for(const k of KINDS)c[k]=FB.db.collection('u/'+uid+'/'+k);
-  /* أول دخول على حساب فاضي: بنرفع اللي على هالجهاز قبل ما نسمع للسحابة، عشان ما ينمسح */
-  const snaps=await Promise.all(KINDS.map(k=>c[k].get()));
-  if(snaps.every(x=>x.empty))for(const k of KINDS)for(const o of Object.values(S[k]))Q[k+'/'+o.id]={k,id:o.id,o,v:++qv+Date.now()};
-  saveQ();cols=c;flushQ();
-  for(const k of KINDS)UNSUB.push(c[k].onSnapshot(snap=>{
-    if(snap.metadata&&snap.metadata.fromCache&&!snap.docs.length)return;
-    const o={};snap.docs.forEach(d=>{o[d.id]={...d.data(),id:d.id}});
-    for(const e of Object.values(Q))if(e.k===k){if(e.o)o[e.id]=e.o;else delete o[e.id]}
-    S[k]=o;MEMO={};cache();if(syncState!=='err'||!Object.keys(Q).length)setSync('ok');
-    if(!busyUI())render();
-  },()=>setSync('err')));
-}
-async function signIn(email,pw,isNew){if(!FB)throw{code:'no-fb'};return isNew?FB.auth.createUserWithEmailAndPassword(email,pw):FB.auth.signInWithEmailAndPassword(email,pw)}
-/* الخروج بيمسح النسخة اللي على هالجهاز، عشان ما يضل إشي لحدا ثاني يفتح نفس الجهاز */
-async function signOut(){if(!FB)return;await FB.auth.signOut();for(const k of KINDS)S[k]={};Q={};saveQ();cache();MEMO={};render()}
 
 /* ================= model =================
    One source of truth: a goal's wird lives in the usual week (tpl d0..d6), a single day may override it (days).

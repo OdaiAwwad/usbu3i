@@ -232,14 +232,17 @@ function openReview(lw){
 
 /* ----- settings: sync, desktop app, backup ----- */
 function openSettings(){
-  const acct=!fbReady()?'<p class="hint">المزامنة لسا مش مفعّلة بهالنسخة (ناقص إعداد Firebase). بياناتك محفوظة على هالجهاز.</p>'
-    :ME?`<p class="hint">داخل بحساب <b style="color:var(--ink)">${esc(ME.email||'')}</b>. بياناتك بتتزامن بين أجهزتك، ومحد غيرك بيشوفها.</p><div class="acts" style="margin-top:8px"><button id="aout">اطلع من الحساب</button></div>`
-    :`<p class="hint">ادخل نفس الحساب على التلفون والكمبيوتر عشان يتزامنوا. أول مرة اعمل حساب جديد.</p>
-      <label>الإيميل<input id="aem" type="email" autocomplete="username" inputmode="email" dir="ltr"></label>
-      <label>كلمة السر<input id="apw" type="password" autocomplete="current-password" dir="ltr" minlength="6"></label>
-      <div class="acts"><button class="pri" id="ain">ادخل</button><button id="anew">حساب جديد</button></div><p class="hint" id="amsg"></p>`;
+  const TOKEN_URL='https://github.com/settings/tokens/new?scopes=repo&description=%D8%A3%D8%B3%D8%A8%D9%88%D8%B9%D9%8A';
+  const acct=GH?`<p class="hint">موصول بحساب قيت هب <b style="color:var(--ink)" dir="ltr">${esc(GH.u)}</b>. بياناتك بمستودع خاص <b dir="ltr">${esc(GH.r)}</b>، محد بيشوفه غيرك.${lastSync?' آخر تزامن '+new Date(lastSync).toLocaleTimeString('ar',{hour:'numeric',minute:'2-digit'})+'.':''}</p>${ghErr?`<p class="hint" style="color:var(--warn)">${esc(ghErr)}</p>`:''}
+      <div class="acts" style="margin-top:8px"><button class="pri" id="gsy">زامن هلأ</button><button id="glk">انسخ رابط التلفون</button></div>
+      <p class="hint">افتح رابط التلفون بسفاري على الآيفون، وبعدين «إضافة إلى الشاشة الرئيسية». الرابط فيه مفتاحك، فما تبعثه لحدا.</p>
+      <div class="acts" style="margin-top:4px"><button class="dng" id="gout">افصل هالجهاز</button></div>`
+    :`<p class="hint">عشان التلفون والكمبيوتر يتزامنوا، وصّله بحسابك على قيت هب زي الدكتور. بياناتك بتنحفظ بمستودع <b>خاص</b> اسمه <span dir="ltr">usbu3i-data</span>.</p>
+      <ol class="hint" style="line-height:1.9;padding-inline-start:20px"><li>عندك مفتاح الدكتور (بيبدأ بـ <span dir="ltr">ghp_</span>)؟ الصقه هون وخلصنا.</li><li>ما عندك؟ <a href="${TOKEN_URL}" target="_blank" rel="noopener" style="color:var(--acc)">افتح صفحة المفتاح</a>، انزل تحت واكبس <b>Generate token</b>، وانسخه.</li></ol>
+      <label>مفتاح قيت هب<input id="gtk" dir="ltr" placeholder="ghp_…" autocomplete="off" spellcheck="false"></label>
+      <div class="acts"><button class="pri" id="gin">وصّل</button></div><p class="hint" id="gmsg"></p>`;
   open('الإعدادات',`<p class="hint" style="margin-top:12px"><span class="dot ${syncState}" style="display:inline-block;margin-inline-end:6px"></span>${SYNC[syncState]}</p>
-    <h4>حسابك</h4>${acct}
+    <h4>التزامن مع قيت هب</h4>${acct}
     <h4>ثبّته كتطبيق</h4><ol class="hint" style="line-height:1.9;padding-inline-start:20px">
     <li><b>الآيفون:</b> افتح الرابط بسفاري ← زر المشاركة ← «إضافة إلى الشاشة الرئيسية».</li>
     <li><b>الكمبيوتر:</b> افتحه بكروم أو إيدج ← أيقونة التثبيت بآخر شريط العنوان.</li>
@@ -248,11 +251,13 @@ function openSettings(){
     <div class="acts" style="margin-top:8px"><button id="bcp">انسخ النسخة</button></div>
     <label>الصق نسخة لترجيعها<textarea id="bin" rows="3" placeholder="الصق النص هون"></textarea></label>
     <div class="acts"><button class="dng" id="bgo">رجّع النسخة</button></div><p class="hint" id="bmsg"></p>`,(s,q)=>{
-    const ERR={'auth/invalid-credential':'الإيميل أو كلمة السر غلط.','auth/wrong-password':'كلمة السر غلط.','auth/user-not-found':'ما في حساب بهالإيميل، اكبس «حساب جديد».','auth/email-already-in-use':'في حساب بهالإيميل، اكبس «ادخل».','auth/weak-password':'كلمة السر لازم 6 أحرف أو أكثر.','auth/invalid-email':'الإيميل مش مكتوب صح.','auth/network-request-failed':'ما في نت هلأ.'};
-    const go=isNew=>{const em=q('#aem').value.trim(),pw=q('#apw').value;if(!em||!pw){q('#amsg').textContent='اكتب الإيميل وكلمة السر.';return}
-      q('#amsg').textContent='لحظة…';signIn(em,pw,isNew).then(()=>{close();toast('دخلت، وبياناتك صارت تتزامن')},e=>q('#amsg').textContent=ERR[e&&e.code]||'ما زبط الدخول، جرّب كمان مرة.')};
-    if(q('#ain')){q('#ain').onclick=()=>go(false);q('#anew').onclick=()=>go(true)}
-    if(q('#aout'))q('#aout').onclick=()=>{if(q('#aout').dataset.sure){close();signOut();toast('طلعت من الحساب، وانمسحت النسخة اللي على هالجهاز')}else{q('#aout').dataset.sure=1;q('#aout').textContent='متأكد؟ بتنمسح النسخة اللي على هالجهاز بس'}};
+    if(q('#gin'))q('#gin').onclick=async()=>{const t=q('#gtk').value.trim();if(!t){q('#gmsg').textContent='الصق المفتاح أول.';return}
+      q('#gin').disabled=true;q('#gmsg').textContent='لحظة، بوصّل…';
+      try{await ghConnect(t);close();toast('توصّل، وبياناتك صارت تتزامن')}
+      catch(e){q('#gin').disabled=false;q('#gmsg').textContent=e.status===401?'المفتاح غلط أو انتهى.':e.status===403?'المفتاح ما إله صلاحية repo. اعمل مفتاح جديد من الرابط فوق.':e.status===-1?e.message:'ما زبط الوصل، تأكد من النت وجرّب كمان مرة.'}};
+    if(q('#gsy'))q('#gsy').onclick=async()=>{q('#gsy').textContent='لحظة…';await sync();close();toast(syncState==='ok'?'تزامن':ghErr||'ما زبط التزامن')};
+    if(q('#glk'))q('#glk').onclick=async()=>{try{await navigator.clipboard.writeText(phoneLink());toast('انسخ الرابط. افتحه على التلفون')}catch(e){toast('ما قدرت أنسخ')}};
+    if(q('#gout'))q('#gout').onclick=()=>{if(q('#gout').dataset.sure){ghDisconnect();close();toast('انفصل هالجهاز. بياناتك ضلت عليه وعلى قيت هب')}else{q('#gout').dataset.sure=1;q('#gout').textContent='متأكد؟ هالجهاز ما رح يتزامن بعدها'}};
     q('#bcp').onclick=()=>{const txt=JSON.stringify({app:'usbu3i',v:5,at:new Date().toISOString(),data:S});
       navigator.clipboard.writeText(txt).then(()=>q('#bmsg').textContent='انسخت. الصقها بملاحظة أو ملف واحفظها.',()=>{q('#bin').value=txt;q('#bin').select();q('#bmsg').textContent='ما قدرت أنسخ تلقائياً. النص صار بالمربع، انسخه يدوياً.'})};
     let armed=false;
