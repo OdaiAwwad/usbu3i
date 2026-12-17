@@ -66,8 +66,9 @@ const GHK='usbu3i.gh',TMK='usbu3i.tm',DATA_REPO='usbu3i-data',DATA_FILE='usbu3i.
 const lsJ=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 let GH=lsJ(GHK,null),TM=lsJ(TMK,{}),lastSync=0,ghErr='';
 /* رابط التلفون بيحمل الإعداد (?c=): «إضافة للشاشة الرئيسية» بالآيفون إلها تخزين منفصل عن سفاري */
-(()=>{const c=new URLSearchParams(location.search).get('c');if(!c)return;
-  try{const g=JSON.parse(decodeURIComponent(escape(atob(c.replace(/-/g,'+').replace(/_/g,'/')))));if(g&&g.t&&g.u){GH={t:g.t,u:g.u,r:g.r||DATA_REPO};localStorage.setItem(GHK,JSON.stringify(GH))}}catch(e){}})();
+function fromLink(c){try{c=String(c).trim();const m=c.match(/[?&]c=([\w-]+)/);if(m)c=m[1];let b=c.replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';
+  const g=JSON.parse(decodeURIComponent(escape(atob(b))));return g&&g.t&&g.u?{t:g.t,u:g.u,r:g.r||DATA_REPO}:null}catch(e){return null}}
+(()=>{const c=new URLSearchParams(location.search).get('c');const g=c&&fromLink(c);if(g){GH=g;try{localStorage.setItem(GHK,JSON.stringify(GH))}catch(e){}}})();
 const saveTM=()=>{try{localStorage.setItem(TMK,JSON.stringify(TM))}catch(e){}};
 async function gh(path,opt={}){
   const r=await fetch('https://api.github.com'+path,{...opt,cache:'no-store',headers:{Authorization:'Bearer '+GH.t,Accept:'application/vnd.github+json',...(opt.headers||{})}});

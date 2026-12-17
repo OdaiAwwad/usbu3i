@@ -238,8 +238,8 @@ function openSettings(){
       <p class="hint">افتح رابط التلفون بسفاري على الآيفون، وبعدين «إضافة إلى الشاشة الرئيسية». الرابط فيه مفتاحك، فما تبعثه لحدا.</p>
       <div class="acts" style="margin-top:4px"><button class="dng" id="gout">افصل هالجهاز</button></div>`
     :`<p class="hint">عشان التلفون والكمبيوتر يتزامنوا، وصّله بحسابك على قيت هب زي الدكتور. بياناتك بتنحفظ بمستودع <b>خاص</b> اسمه <span dir="ltr">usbu3i-data</span>.</p>
-      <ol class="hint" style="line-height:1.9;padding-inline-start:20px"><li>عندك مفتاح الدكتور (بيبدأ بـ <span dir="ltr">ghp_</span>)؟ الصقه هون وخلصنا.</li><li>ما عندك؟ <a href="${TOKEN_URL}" target="_blank" rel="noopener" style="color:var(--acc)">افتح صفحة المفتاح</a>، انزل تحت واكبس <b>Generate token</b>، وانسخه.</li></ol>
-      <label>مفتاح قيت هب<input id="gtk" dir="ltr" placeholder="ghp_…" autocomplete="off" spellcheck="false"></label>
+      <ol class="hint" style="line-height:1.9;padding-inline-start:20px"><li>على التلفون: الصق «رابط التلفون» اللي نسخته من الكمبيوتر هون.</li><li>عندك مفتاح الدكتور (بيبدأ بـ <span dir="ltr">ghp_</span>)؟ الصقه هون وخلصنا.</li><li>ما عندك؟ <a href="${TOKEN_URL}" target="_blank" rel="noopener" style="color:var(--acc)">افتح صفحة المفتاح</a>، انزل تحت واكبس <b>Generate token</b>، وانسخه.</li></ol>
+      <label>مفتاح قيت هب، أو رابط التلفون<input id="gtk" dir="ltr" placeholder="ghp_… أو https://…?c=…" autocomplete="off" spellcheck="false"></label>
       <div class="acts"><button class="pri" id="gin">وصّل</button></div><p class="hint" id="gmsg"></p>`;
   open('الإعدادات',`<p class="hint" style="margin-top:12px"><span class="dot ${syncState}" style="display:inline-block;margin-inline-end:6px"></span>${SYNC[syncState]}</p>
     <h4>التزامن مع قيت هب</h4>${acct}
@@ -251,7 +251,8 @@ function openSettings(){
     <div class="acts" style="margin-top:8px"><button id="bcp">انسخ النسخة</button></div>
     <label>الصق نسخة لترجيعها<textarea id="bin" rows="3" placeholder="الصق النص هون"></textarea></label>
     <div class="acts"><button class="dng" id="bgo">رجّع النسخة</button></div><p class="hint" id="bmsg"></p>`,(s,q)=>{
-    if(q('#gin'))q('#gin').onclick=async()=>{const t=q('#gtk').value.trim();if(!t){q('#gmsg').textContent='الصق المفتاح أول.';return}
+    if(q('#gin'))q('#gin').onclick=async()=>{let t=q('#gtk').value.trim();if(!t){q('#gmsg').textContent='الصق المفتاح أو الرابط أول.';return}
+      if(!/^(ghp_|github_pat_)/.test(t)){const g=fromLink(t);if(!g){q('#gmsg').textContent='هاد مش مفتاح ولا رابط تلفون صالح.';return}t=g.t}
       q('#gin').disabled=true;q('#gmsg').textContent='لحظة، بوصّل…';
       try{await ghConnect(t);close();toast('توصّل، وبياناتك صارت تتزامن')}
       catch(e){q('#gin').disabled=false;q('#gmsg').textContent=e.status===401?'المفتاح غلط أو انتهى.':e.status===403?'المفتاح ما إله صلاحية repo. اعمل مفتاح جديد من الرابط فوق.':e.status===-1?e.message:'ما زبط الوصل، تأكد من النت وجرّب كمان مرة.'}};
