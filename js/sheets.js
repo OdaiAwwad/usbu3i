@@ -234,8 +234,11 @@ function openReview(lw){
 function openSettings(){
   const TOKEN_URL='https://github.com/settings/tokens/new?scopes=repo&description=%D8%A3%D8%B3%D8%A8%D9%88%D8%B9%D9%8A';
   const acct=GH?`<p class="hint">موصول بحساب قيت هب <b style="color:var(--ink)" dir="ltr">${esc(GH.u)}</b>. بياناتك بمستودع خاص <b dir="ltr">${esc(GH.r)}</b>، محد بيشوفه غيرك.${lastSync?' آخر تزامن '+new Date(lastSync).toLocaleTimeString('ar',{hour:'numeric',minute:'2-digit'})+'.':''}</p>${ghErr?`<p class="hint" style="color:var(--warn)">${esc(ghErr)}</p>`:''}
-      <div class="acts" style="margin-top:8px"><button class="pri" id="gsy">زامن هلأ</button><button id="glk">انسخ رابط التلفون</button></div>
-      <p class="hint">افتح رابط التلفون بسفاري على الآيفون، وبعدين «إضافة إلى الشاشة الرئيسية». الرابط فيه مفتاحك، فما تبعثه لحدا.</p>
+      <div class="acts" style="margin-top:8px"><button class="pri" id="gsy">زامن هلأ</button></div>
+      <h4>وصّل التلفون</h4><p class="hint">افتح كاميرا الآيفون ووجّهها على المربع، واكبس على الرابط اللي بيطلع. بينفتح بسفاري وبيتوصّل لحاله، وبعدين اعمل «إضافة إلى الشاشة الرئيسية».</p>
+      <div id="gqr" style="background:#fff;border-radius:14px;padding:10px;width:min(240px,100%);margin:10px auto 0"></div>
+      <div class="acts" style="margin-top:10px"><button id="glk">أو انسخ رابط التلفون</button></div>
+      <p class="hint">المربع والرابط فيهم مفتاحك، فما تصورهم أو تبعثهم لحدا.</p>
       <div class="acts" style="margin-top:4px"><button class="dng" id="gout">افصل هالجهاز</button></div>`
     :`<p class="hint">عشان التلفون والكمبيوتر يتزامنوا، وصّله بحسابك على قيت هب زي الدكتور. بياناتك بتنحفظ بمستودع <b>خاص</b> اسمه <span dir="ltr">usbu3i-data</span>.</p>
       <ol class="hint" style="line-height:1.9;padding-inline-start:20px"><li>على التلفون: الصق «رابط التلفون» اللي نسخته من الكمبيوتر هون.</li><li>عندك مفتاح الدكتور (بيبدأ بـ <span dir="ltr">ghp_</span>)؟ الصقه هون وخلصنا.</li><li>ما عندك؟ <a href="${TOKEN_URL}" target="_blank" rel="noopener" style="color:var(--acc)">افتح صفحة المفتاح</a>، انزل تحت واكبس <b>Generate token</b>، وانسخه.</li></ol>
@@ -257,6 +260,7 @@ function openSettings(){
       try{await ghConnect(t);close();toast('توصّل، وبياناتك صارت تتزامن')}
       catch(e){q('#gin').disabled=false;q('#gmsg').textContent=e.status===401?'المفتاح غلط أو انتهى.':e.status===403?'المفتاح ما إله صلاحية repo. اعمل مفتاح جديد من الرابط فوق.':e.status===-1?e.message:'ما زبط الوصل، تأكد من النت وجرّب كمان مرة.'}};
     if(q('#gsy'))q('#gsy').onclick=async()=>{q('#gsy').textContent='لحظة…';await sync();close();toast(syncState==='ok'?'تزامن':ghErr||'ما زبط التزامن')};
+    if(q('#gqr')){try{const r=qrcode(0,'L');r.addData(phoneLink());r.make();q('#gqr').innerHTML=r.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){q('#gqr').hidden=true}}
     if(q('#glk'))q('#glk').onclick=async()=>{try{await navigator.clipboard.writeText(phoneLink());toast('انسخ الرابط. افتحه على التلفون')}catch(e){toast('ما قدرت أنسخ')}};
     if(q('#gout'))q('#gout').onclick=()=>{if(q('#gout').dataset.sure){ghDisconnect();close();toast('انفصل هالجهاز. بياناتك ضلت عليه وعلى قيت هب')}else{q('#gout').dataset.sure=1;q('#gout').textContent='متأكد؟ هالجهاز ما رح يتزامن بعدها'}};
     q('#bcp').onclick=()=>{const txt=JSON.stringify({app:'usbu3i',v:5,at:new Date().toISOString(),data:S});
